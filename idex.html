@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة نقاط معلمي اللغة العربية</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Cairo) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css">
+    <style>
+        body { font-family: 'Cairo', sans-serif; scroll-behavior: smooth; }
+        .winner-card {
+            background: linear-gradient(145deg, #fffbeb, #fde68a); border: 2px solid #fbbf24;
+            transform: scale(1.05); box-shadow: 0 10px 25px -5px rgba(251, 191, 36, 0.3), 0 8px 10px -6px rgba(251, 191, 36, 0.2);
+        }
+        .winner-badge {
+            position: absolute; top: -15px; left: -15px; transform: rotate(-15deg); animation: bounce 1.5s infinite;
+        }
+        @keyframes bounce { 0%, 100% { transform: rotate(-15deg) translateY(-5px); } 50% { transform: rotate(-15deg) translateY(5px); } }
+        .form-input { @apply w-full px-3 py-2 text-gray-700 bg-gray-50 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500; }
+        .btn { @apply px-4 py-2 font-bold text-white rounded-lg shadow-md transition-transform transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed; }
+        .btn-primary { @apply bg-teal-600 hover:bg-teal-700; }
+        .btn-danger { @apply bg-red-600 hover:bg-red-700; }
+        .modal-overlay { @apply fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 transition-opacity duration-300 opacity-0 pointer-events-none; }
+        .modal-overlay.show { @apply opacity-100 pointer-events-auto; }
+        .modal-container { @apply bg-white rounded-lg shadow-xl p-6 w-11/12 max-w-md transform scale-95 transition-all duration-300 relative; }
+        .modal-overlay.show .modal-container { @apply scale-100; }
+        #toast { @apply fixed bottom-5 left-5 bg-gray-800 text-white py-3 px-5 rounded-lg shadow-xl transform transition-transform duration-500 translate-y-20; z-index: 100; }
+        #toast.show { @apply translate-y-0; }
+        .admin-icon-btn { @apply flex flex-col items-center justify-center gap-2 p-4 bg-white rounded-lg shadow-md text-teal-600 hover:bg-teal-50 hover:text-teal-700 hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1 cursor-pointer; }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <!-- Login Modal -->
+    <div id="login-modal" class="fixed inset-0 bg-gray-900 bg-opacity-90 z-[101] flex items-center justify-center">
+        <div class="bg-white p-8 rounded-lg shadow-2xl w-full max-w-sm text-center">
+            <h2 class="text-2xl font-bold mb-2 text-teal-700">تسجيل دخول المدير</h2>
+            <p class="text-gray-500 mb-6">الرجاء إدخال بياناتك للوصول إلى لوحة التحكم.</p>
+            <form id="login-form" class="space-y-4">
+                <input type="email" id="login-email" class="form-input text-center" placeholder="البريد الإلكتروني" required>
+                <input type="password" id="login-password" class="form-input text-center" placeholder="كلمة المرور" required>
+                <button type="submit" class="btn btn-primary w-full">تسجيل الدخول</button>
+            </form>
+            <p id="login-error" class="text-red-500 mt-4 h-4"></p>
+        </div>
+    </div>
+
+    <div id="loading-overlay" class="fixed inset-0 bg-white z-[100] flex flex-col items-center justify-center">
+        <i class="fas fa-spinner fa-spin fa-3x text-teal-600"></i>
+        <p class="mt-4 text-lg text-gray-600">جاري تحميل البيانات...</p>
+    </div>
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8 relative">
+            <h1 class="text-3xl md:text-5xl font-bold text-teal-700">لوحة شرف معلمي قسم اللغة العربية</h1>
+            <p id="current-month" class="text-xl md:text-2xl text-gray-500 mt-2"></p>
+            <button id="logout-btn" class="hidden absolute top-0 left-0 bg-red-500 text-white px-3 py-1 rounded-lg text-sm hover:bg-red-600">
+                <i class="fas fa-sign-out-alt mr-1"></i> خروج
+            </button>
+        </header>
+
+        <section id="admin-controls" class="hidden mb-10 grid grid-cols-2 md:grid-cols-4 gap-4">
+             <div id="open-add-teacher-modal" class="admin-icon-btn"> <i class="fas fa-user-plus fa-2x"></i> <span class="font-semibold">إضافة معلم</span> </div>
+             <div id="open-manage-tasks-modal" class="admin-icon-btn"> <i class="fas fa-tasks fa-2x"></i> <span class="font-semibold">إدارة المهام</span> </div>
+             <div id="open-award-points-modal" class="admin-icon-btn"> <i class="fas fa-award fa-2x"></i> <span class="font-semibold">منح النقاط</span> </div>
+             <div id="open-settings-modal" class="admin-icon-btn"> <i class="fas fa-cog fa-2x"></i> <span class="font-semibold">الإعدادات</span> </div>
+        </section>
+
+        <main id="leaderboard" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8"></main>
+    </div>
+
+    <!-- Modals are unchanged -->
+     <div id="add-teacher-modal" class="modal-overlay"> <div class="modal-container"> <button class="close-modal-btn absolute top-3 left-3 text-2xl text-gray-500 hover:text-gray-800">&times;</button> <h3 class="text-xl font-bold mb-4">إضافة معلم جديد</h3> <form id="add-teacher-form" class="space-y-4 text-right"> <input type="text" id="teacher-name" placeholder="اسم المعلم الجديد" class="form-input" required> <label for="teacher-image-upload" class="form-input text-gray-500 cursor-pointer text-center block"> <i class="fas fa-cloud-upload-alt mr-2"></i> اختر صورة... </label> <input type="file" id="teacher-image-upload" accept="image/*" class="hidden"> <button type="submit" class="btn btn-primary w-full">حفظ المعلم</button> </form> </div> </div>
+     <div id="manage-tasks-modal" class="modal-overlay"> <div class="modal-container"> <button class="close-modal-btn absolute top-3 left-3 text-2xl text-gray-500 hover:text-gray-800">&times;</button> <h3 class="text-xl font-bold mb-4">إدارة المهام</h3> <form id="add-task-form" class="space-y-4 text-right border-b pb-4 mb-4"> <input type="text" id="task-name" placeholder="اسم المهمة الجديدة" class="form-input" required> <input type="number" id="task-points" placeholder="عدد النقاط" class="form-input" required min="1"> <button type="submit" class="btn btn-primary w-full">إضافة مهمة</button> </form> <h4 class="font-bold mb-2">المهام الحالية:</h4> <div id="tasks-list" class="space-y-2 max-h-48 overflow-y-auto"></div> </div> </div>
+     <div id="award-points-modal" class="modal-overlay"> <div class="modal-container"> <button class="close-modal-btn absolute top-3 left-3 text-2xl text-gray-500 hover:text-gray-800">&times;</button> <h3 class="text-xl font-bold mb-4">منح النقاط</h3> <form id="award-points-form" class="space-y-4"> <select id="select-teacher" class="form-input" required><option value="">اختر معلماً...</option></select> <select id="select-task" class="form-input" required><option value="">اختر مهمة...</option></select> <button type="submit" class="btn btn-secondary w-full">تأكيد منح النقاط</button> </form> </div> </div>
+     <div id="settings-modal" class="modal-overlay"> <div class="modal-container"> <button class="close-modal-btn absolute top-3 left-3 text-2xl text-gray-500 hover:text-gray-800">&times;</button> <h3 class="text-xl font-bold mb-4">الإعدادات العامة</h3> <form id="change-title-form" class="space-y-3 text-right border-b pb-4 mb-4"> <label class="font-semibold">العنوان المخصص</label> <input type="text" id="custom-title" placeholder="اكتب عنواناً بديلاً للشهر" class="form-input"> <div class="flex gap-2"> <button type="submit" class="btn btn-primary w-full">حفظ العنوان</button> <button type="button" id="reset-title-btn" class="btn bg-gray-500 w-full">إعادة التلقائي</button> </div> </form> <div class="text-center"> <label class="font-semibold mb-2 block">إجراءات خطيرة</label> <button id="reset-scores-btn" class="btn btn-danger w-full">تصفير نقاط جميع المعلمين</button> </div> </div> </div>
+     <div id="confirmation-modal" class="modal-overlay"> <div class="modal-container"> <h3 id="modal-title" class="text-xl font-bold mb-4"></h3> <p id="modal-message" class="text-gray-600 mb-6"></p> <div class="flex justify-center gap-4"> <button id="confirm-btn" class="btn btn-danger">نعم، تأكيد</button> <button id="cancel-btn" class="btn bg-gray-300 text-gray-800 hover:bg-gray-400">إلغاء</button> </div> </div> </div>
+    <div id="toast"></div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+
+    <script>
+        // --- 1. Firebase Configuration ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyAJHvXMqNZLV4-0M-lkcBDMjX1G1S_1opA",
+            authDomain: "mahmoud-daraj.firebaseapp.com",
+            projectId: "mahmoud-daraj",
+            storageBucket: "mahmoud-daraj.appspot.com",
+            messagingSenderId: "453690690135",
+            appId: "1:453690690135:web:8784c3bb32b0b8281ab112",
+            measurementId: "G-7D8P6WZCZN"
+        };
+
+        // --- 2. Initialize Firebase ---
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        // --- State Management & other variables ---
+        // ... (teachers, tasks, etc. are the same)
+        let teachers = [];
+        let tasks = [];
+        let customTitle = '';
+        let confirmCallback = null;
+        let toastTimeout = null;
+        let settingsDocId = null;
+
+
+        // --- Authentication Logic ---
+        const loginModal = document.getElementById('login-modal');
+        const adminControls = document.getElementById('admin-controls');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                // User is signed in.
+                loginModal.style.display = 'none';
+                adminControls.classList.remove('hidden');
+                logoutBtn.classList.remove('hidden');
+            } else {
+                // User is signed out.
+                loginModal.style.display = 'flex';
+                adminControls.classList.add('hidden');
+                logoutBtn.classList.add('hidden');
+            }
+        });
+
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+            const loginError = document.getElementById('login-error');
+
+            auth.signInWithEmailAndPassword(email, password)
+                .catch(error => {
+                    console.error("Login failed:", error);
+                    loginError.textContent = "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+                });
+        });
+
+        logoutBtn.addEventListener('click', () => {
+            auth.signOut();
+        });
+
+
+        // --- UI & Data Logic (mostly the same, just wrapped) ---
+        // Functions like showToast, renderLeaderboard, etc. are unchanged.
+        
+        // --- FIREBASE DATA LISTENERS (REAL-TIME) ---
+        // Listen for teachers changes
+        db.collection("teachers").onSnapshot((snapshot) => {
+            teachers = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderAll();
+            document.getElementById('loading-overlay').style.display = 'none';
+        }, (error) => {
+            console.error("Error fetching teachers: ", error);
+            document.getElementById('loading-overlay').innerHTML = '<p class="text-red-500">حدث خطأ في الاتصال بقاعدة البيانات. تأكد من صحة معلومات الربط وقواعد الأمان.</p>';
+        });
+
+        // Other listeners (tasks, settings) are unchanged.
+        db.collection("tasks").onSnapshot((snapshot) => { tasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })); renderAll(); });
+        db.collection("settings").onSnapshot((snapshot) => { if (!snapshot.empty) { const s = snapshot.docs[0].data(); settingsDocId = snapshot.docs[0].id; customTitle = s.customTitle || ''; } else { db.collection("settings").add({ customTitle: '' }).catch(err => console.error(err)); } renderAll(); });
+
+        // --- EVENT HANDLERS & BUSINESS LOGIC (Unchanged) ---
+        // All form submissions and delete actions remain the same. The security rules will protect them.
+        
+        // --- Unchanged Functions (Re-added for completeness) ---
+        function renderAll() { displayCurrentMonth(); renderLeaderboard(); populateDropdowns(); renderAdminLists(); }
+        function displayCurrentMonth() { const m = document.getElementById('current-month'); if (customTitle) { m.textContent = customTitle; } else { const n = new Date(); m.textContent = `لشهر ${n.toLocaleString('ar-SA', { month: 'long' })} ${n.getFullYear()}`; } }
+        function showToast(message) { const toast = document.getElementById('toast'); toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimeout); toastTimeout = setTimeout(() => { toast.classList.remove('show'); }, 3000); }
+        function renderLeaderboard() { const c = document.getElementById('leaderboard'); c.innerHTML = ''; const s = [...teachers].sort((a, b) => b.score - a.score); if (s.length === 0) { c.innerHTML = `<p class="text-center text-gray-500 col-span-full">لم تتم إضافة أي معلمين بعد.</p>`; return; } s.forEach((t, i) => { const r = i + 1; const w = r === 1; const d = document.createElement('div'); d.className = `relative bg-white rounded-xl shadow-lg p-6 flex flex-col items-center text-center transition-transform duration-300 hover:scale-105 ${w ? 'winner-card' : ''}`; d.innerHTML = `<button onclick="requestDeleteTeacher('${t.id}')" class="absolute top-2 left-2 text-gray-400 hover:text-red-600 text-lg w-8 h-8 rounded-full hover:bg-red-100 transition-all duration-200 z-10"><i class="fas fa-trash-alt"></i></button>${w ? `<div class="winner-badge text-5xl"><span>👑</span></div>` : ''}<div class="absolute top-4 right-4 bg-teal-600 text-white w-10 h-10 rounded-full flex items-center justify-center text-lg font-bold shadow-md">${r}</div><img src="${t.imageUrl || 'https://placehold.co/150x150/cccccc/FFFFFF?text=صورة&font=cairo'}" alt="صورة ${t.name}" class="w-28 h-28 rounded-full object-cover mb-4 border-4 ${w ? 'border-amber-400' : 'border-gray-200'}"><h3 class="text-xl font-bold text-gray-800">${t.name}</h3><div class="mt-2 text-3xl font-bold text-teal-500">${t.score.toLocaleString('ar-EG')} <span class="text-lg text-gray-500">نقطة</span></div>`; c.appendChild(d); }); }
+        function renderAdminLists() { const t = document.getElementById('tasks-list'); t.innerHTML = tasks.length ? '' : '<p class="text-gray-500 text-center">لا توجد مهام.</p>'; tasks.forEach(a => { t.innerHTML += `<div class="flex justify-between items-center bg-gray-100 p-2 rounded-md"><span>${a.name} (+${a.points})</span><button onclick="requestDeleteTask('${a.id}')" class="text-red-500 hover:text-red-700 text-sm"><i class="fas fa-trash-alt"></i></button></div>`; }); }
+        function populateDropdowns() { const t = document.getElementById('select-teacher'), a = document.getElementById('select-task'); t.innerHTML = '<option value="">اختر معلماً...</option>'; a.innerHTML = '<option value="">اختر مهمة...</option>'; teachers.forEach(s => { t.add(new Option(`${s.name} (${s.score} نقطة)`, s.id)); }); tasks.forEach(s => { a.add(new Option(`${s.name} (+${s.points} نقطة)`, s.id)); }); }
+        function openModal(id) { document.getElementById(id).classList.add('show'); }
+        function closeModal() { document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('show')); }
+        function showConfirmationModal(title, message, callback) { document.getElementById('modal-title').textContent = title; document.getElementById('modal-message').textContent = message; confirmCallback = callback; openModal('confirmation-modal'); }
+        document.getElementById('open-add-teacher-modal').addEventListener('click', () => openModal('add-teacher-modal')); document.getElementById('open-manage-tasks-modal').addEventListener('click', () => openModal('manage-tasks-modal')); document.getElementById('open-award-points-modal').addEventListener('click', () => openModal('award-points-modal')); document.getElementById('open-settings-modal').addEventListener('click', () => openModal('settings-modal'));
+        document.querySelectorAll('.close-modal-btn').forEach(b => b.addEventListener('click', closeModal)); document.querySelectorAll('.modal-overlay').forEach(m => m.addEventListener('click', function(e) { if (e.target === this) closeModal(); }));
+        document.getElementById('confirm-btn').addEventListener('click', () => { if (confirmCallback) confirmCallback(); }); document.getElementById('cancel-btn').addEventListener('click', () => { closeModal(); confirmCallback = null; });
+        document.getElementById('add-teacher-form').addEventListener('submit', function(e) { e.preventDefault(); const n = document.getElementById('teacher-name').value.trim(); const f = document.getElementById('teacher-image-upload').files[0]; if (!n) return; const a = i => { db.collection("teachers").add({ name: n, score: 0, imageUrl: i }).then(() => { closeModal(); showToast(`تمت إضافة "${n}" بنجاح.`); this.reset(); }).catch(err => showToast("خطأ: " + err.message)); }; if (f) { if (f.size > 1 * 1024 * 1024) { showToast('حجم الصورة أقل من 1 ميجا.'); return; } const r = new FileReader(); r.onload = e => a(e.target.result); r.readAsDataURL(f); } else { a(null); } });
+        document.getElementById('add-task-form').addEventListener('submit', function(e) { e.preventDefault(); const n = document.getElementById('task-name').value.trim(); const p = parseInt(document.getElementById('task-points').value); if (n && p > 0) { db.collection("tasks").add({ name: n, points: p }).then(() => { showToast('تمت إضافة المهمة.'); this.reset(); }).catch(err => showToast("خطأ: " + err.message)); } });
+        document.getElementById('award-points-form').addEventListener('submit', function(e) { e.preventDefault(); const tId = document.getElementById('select-teacher').value; const kId = document.getElementById('select-task').value; const t = teachers.find(t => t.id === tId); const k = tasks.find(t => t.id === kId); if (t && k) { const s = t.score + k.points; db.collection("teachers").doc(tId).update({ score: s }).then(() => { closeModal(); showToast(`تم منح ${k.points} نقطة لـ ${t.name}.`); }).catch(err => showToast("خطأ: " + err.message)); } });
+        function requestDeleteTeacher(id) { const t = teachers.find(t => t.id === id); if (!t) return; showConfirmationModal('حذف معلم', `هل أنت متأكد من حذف "${t.name}"؟`, () => { db.collection("teachers").doc(id).delete().then(() => { closeModal(); showToast(`تم حذف "${t.name}".`); }).catch(err => showToast("خطأ: " + err.message)); }); }
+        function requestDeleteTask(id) { const t = tasks.find(t => t.id === id); if (!t) return; showConfirmationModal('حذف مهمة', `هل أنت متأكد من حذف "${t.name}"؟`, () => { db.collection("tasks").doc(id).delete().then(() => showToast(`تم حذف مهمة "${t.name}".`)).catch(err => showToast("خطأ: " + err.message)); }); }
+        document.getElementById('change-title-form').addEventListener('submit', function(e) { e.preventDefault(); if (settingsDocId) { db.collection("settings").doc(settingsDocId).update({ customTitle: document.getElementById('custom-title').value.trim() }).then(() => showToast('تم حفظ العنوان.')).catch(err => showToast(err.message)); } });
+        document.getElementById('reset-title-btn').addEventListener('click', () => { if (settingsDocId) { db.collection("settings").doc(settingsDocId).update({ customTitle: '' }).then(() => showToast('تمت استعادة العنوان.')).catch(err => showToast(err.message)); } });
+        document.getElementById('reset-scores-btn').addEventListener('click', () => { closeModal(); showConfirmationModal( 'تصفير النقاط', 'هل أنت متأكد؟', () => { const b = db.batch(); teachers.forEach(t => { b.update(db.collection("teachers").doc(t.id), { score: 0 }); }); b.commit().then(() => { closeModal(); showToast('تم تصفير النقاط.'); }).catch(err => showToast(err.message)); }); });
+    </script>
+</body>
+</html>
+
